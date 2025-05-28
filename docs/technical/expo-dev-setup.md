@@ -1,3 +1,11 @@
+---
+layout: page
+title: WSL2 + Expo Dev Env Setup
+nav_order: 3
+parent: Technical Documentation
+permalink: /docs/technical/expo-dev-setup/
+---
+
 # WSL2 + Expo Development Environment Setup Guide
 
 ## Prerequisites Confirmed

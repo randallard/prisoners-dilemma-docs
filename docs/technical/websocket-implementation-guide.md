@@ -1,80 +1,142 @@
 ---
 layout: page
-title: WebSocket Connection Implementation
+title: WebSocket Implementation Guide
 nav_order: 5
-permalink: /docs/technical/websocket-connection/
+permalink: /docs/technical/websocket-implementation-guide/
 ---
 
-# WebSocket Connection Implementation - Decisions & Next Steps
+Excellent approach! That makes perfect sense for a real-time game experience. Here's a comprehensive plan for implementing this WebSocket-first architecture:
 
-## Key Architectural Decisions
+## Implementation Plan: WebSocket-First Connection System
 
-1. **Data Model Approach**: 
-   - We'll use a unified data model that aligns with the Rust server's structure
-   - Client-side `ConnectionData` interface will be compatible with server's `Connection` model
-   - We'll keep the local `name` field for UI display purposes but map to the Rust server's player ID structure
+### 1. **Connection Flow Architecture**
 
-2. **Connection Status Handling**:
-   - We'll add the `Expired` status to the TypeScript `ConnectionStatus` enum to match the Rust model
-   - Final enum will include `PENDING`, `ACTIVE`, and `EXPIRED` states
+**Initial Connection Creation (REST + WebSocket):**
+1. User clicks "Create Connection" 
+2. REST call to `POST /connections` with player_id
+3. Receive connection data with `link_id`
+4. Immediately establish WebSocket connection to `ws://64.181.233.1/friends/ws?player_id={playerId}`
+5. WebSocket listens for when friend joins via the link
 
-3. **Error Handling Strategy**:
-   - We'll continue using the Result pattern but create new API-specific error types
-   - This provides clear separation between local storage and network operations
-   - New `ApiError` class will include network-specific information (status codes, detailed messages)
+**Joining via Link (REST + WebSocket):**
+1. User opens app with `?connection={link_id}` parameter
+2. REST call to `POST /connections/link/{link_id}/join` with player_id
+3. On successful join, establish WebSocket connection
+4. Both players now have active WebSocket connections
 
-4. **Service Architecture**:
-   - We'll implement a separate `ConnectionApiService` class for API communication
-   - This maintains the rule of keeping code files under 500 lines
-   - Existing `ConnectionService` will remain focused on local operations
+### 2. **Service Architecture Refactoring**
 
-5. **Real-Time Update Approach**:
-   - WebSockets will be used for real-time updates (notifications, connection status changes)
-   - This provides better responsiveness and lower overhead than polling
+**Split `ConnectionApiService` into two services:**
 
-6. **Data Synchronization Strategy**:
-   - Server updates will be performed first, followed by local storage updates if successful
-   - This ensures local state reflects confirmed server state
-   - Avoids complex rollback logic needed for optimistic updates
+**`ConnectionRestService`:**
+- Only handles initial connection creation and joining
+- Methods:
+  - `createConnection(playerId: string): Promise<Result<ConnectionData, ApiError>>`
+  - `joinConnectionByLink(linkId: string, playerId: string): Promise<Result<ConnectionData, ApiError>>`
 
-7. **Authentication Approach**:
-   - For the current implementation, the server will trust client-provided player IDs
-   - Security considerations will be documented for future review
+**`ConnectionWebSocketService`:**
+- Manages WebSocket lifecycle and real-time communication
+- Auto-connects after successful REST operations
+- Methods:
+  - `connect(playerId: string): Promise<Result<boolean, ApiError>>`
+  - `sendMessage(connectionId: string, content: string): void`
+  - `disconnect(): void`
+  - Event handlers for real-time updates
 
-## Next Implementation Steps
+### 3. **WebSocket Message Format Updates**
 
-1. **Create API Error Types**:
-   - Implement `ApiErrorType` enum and `ApiError` class
-   - Define mapping between HTTP status codes and error types
+Based on the friends-connect WebSocket handler, messages should follow this format:
 
-2. **Implement ConnectionApiService**:
-   - Create new service with methods matching Rust backend endpoints
-   - Implement connection creation, joining, and status updates
-   - Add proper error handling with the new ApiError types
+```typescript
+interface WsMessage {
+  event_type: string;
+  payload: any;
+}
 
-3. **Add WebSocket Integration**:
-   - Implement WebSocket connection management
-   - Create message handlers for different event types
-   - Define TypeScript interfaces for WebSocket messages
+// Outgoing message types:
+// - join_connection: { connection_id: string }
+// - send_message: { content: string }
 
-4. **Update ConnectionStatus Enum**:
-   - Add `EXPIRED` status to match the Rust implementation
-   - Update any UI components that use the enum
+// Incoming event types (from server):
+// - user_connected
+// - user_disconnected
+// - join_connection
+// - new_message
+```
 
-5. **Create Data Mapping Logic**:
-   - Implement conversion functions between local and server data models
-   - Ensure consistent handling of dates, IDs, and status values
+### 4. **Connection State Management**
 
-6. **Implement Service Synchronization**:
-   - Create methods to sync between local storage and server
-   - Add logic to update local storage after successful server operations
+**LocalStorage Structure:**
+```typescript
+{
+  playerId: string;
+  activeConnections: Array<{
+    connectionId: string;
+    linkId: string;
+    friendName: string;
+    status: 'pending' | 'active';
+    createdAt: number;
+  }>;
+}
+```
 
-7. **Update Tests**:
-   - Expand test coverage to include API operations
-   - Create mock implementations of the API service for testing
+**On Page Load:**
+1. Check localStorage for playerId and activeConnections
+2. For each connection with status 'active', establish WebSocket
+3. For pending connections where user initiated, establish WebSocket to listen for acceptance
 
-8. **Documentation**:
-   - Document security considerations
-   - Add API service usage examples
+### 5. **Component Integration**
 
-These steps provide a clear roadmap for implementing the WebSocket connection integration between the TypeScript client and Rust backend.
+**Game App Component:**
+1. On mount: Check for connection in URL params
+2. If connection param exists: 
+   - Show "join connection" UI
+   - On confirm: Call REST join, then establish WebSocket
+3. If no param: Check localStorage for existing connections
+4. Auto-establish WebSocket for any active connections
+
+**Connection Manager Component:**
+1. "Create Connection" button calls REST service
+2. On success: Store in localStorage, establish WebSocket
+3. Show real-time status updates when friend joins
+4. Transition from "pending" to "active" in UI
+
+### 6. **Error Handling & Reconnection**
+
+**WebSocket Lifecycle:**
+1. On connection error/close: Implement exponential backoff reconnection
+2. Max reconnection attempts: 5
+3. On final failure: Show "offline mode" UI
+4. Queue messages locally during disconnection
+5. Flush message queue on reconnection
+
+### 7. **Testing Strategy**
+
+**Integration Tests:**
+1. Create a mock friends-connect server for testing
+2. Test full flow: Create connection → Share link → Join → Real-time messaging
+3. Test reconnection scenarios
+4. Test offline message queueing
+
+**Unit Tests:**
+1. Mock REST endpoints with simple fetch mocks
+2. Continue using MockWebSocket for WebSocket testing
+3. Test state management separately from network operations
+
+### 8. **Implementation Order**
+
+1. **Phase 1:** Create `ConnectionRestService` with create/join methods
+2. **Phase 2:** Refactor `ConnectionApiService` to `ConnectionWebSocketService` 
+3. **Phase 3:** Update components to use both services
+4. **Phase 4:** Implement auto-reconnection logic
+5. **Phase 5:** Add integration tests with mock server
+
+### 9. **Key Implementation Notes**
+
+- Keep the Result pattern for error handling
+- Maintain backward compatibility with existing ConnectionService (localStorage)
+- WebSocket should supplement, not replace, localStorage for offline support
+- Consider implementing a connection status indicator (green/red dot) in UI
+- Add connection timeout (30 seconds) for WebSocket with heartbeat/ping-pong
+
+This approach gives you real-time features where they matter most while maintaining reliability through REST for critical operations. The WebSocket connection persists throughout the session for instant updates on friend connections and messages.

@@ -1,35 +1,36 @@
+---
+layout: page
+title: Expo Mobile Summary 
+nav_order: 3
+parent: Technical Documentation
+permalink: /docs/technical/expo-requirements/
+---
+
 # Final Architecture Decisions Summary
 
 ## **Technical Stack**
-- **Frontend**: Expo + React Native with TypeScript (iOS/Android/Web from single codebase)
-- **Backend**: Rust with Axum framework for WebSocket handling
-- **Database & Auth**: Supabase for user authentication and data persistence
+- **Frontend**: Expo + React Native with TypeScript (iOS/Android/Web)
+- **Backend**: Deno + TypeScript with WebSocket API (likely Hono or Oak framework)
+- **Database & Auth**: Supabase for authentication and data persistence
 - **Development Environment**: WSL2 + Ubuntu on Windows with VS Code
 
-## **Key Architecture Choices**
-- **Single WebSocket connection per friendship** (handles both chat and game data)
-- **Message routing by type** (`chat`, `game_invite`, `game_move`, `game_end`, `presence`)
-- **Friend-based persistent connections** (not ephemeral game rooms)
-- **Cross-platform deployment** from one React Native codebase
+## **Key Benefits of Full Deno Stack**
+- **Shared TypeScript types** between frontend and backend
+- **No compilation step** - direct TypeScript execution
+- **Built-in WebSocket support** with excellent performance
+- **Simpler deployment** - single executable or Deno Deploy
+- **Modern tooling** - built-in formatter, linter, test runner
+- **Secure by default** with explicit permissions
 
-## **User Flow**
-1. Supabase authentication for both players
-2. Player 1 requests connection link → creates pending connection + WebSocket listener
-3. Player 2 visits link → accepts connection → both see active friendship
-4. Either player can initiate games from their friend list
-5. Real-time chat and game data sharing over existing WebSocket connection
+## **Backend Framework Options for Deno**
+- **Hono**: Lightweight, fast, great TypeScript support
+- **Oak**: Express-like, mature ecosystem
+- **Fresh**: Full-stack framework (might be overkill for API-only backend)
 
-## **Development Approach**
-- **WSL2 for Expo development** (solves Windows networking issues with Expo Go)
-- **Rust backend can run on Windows or WSL2** (your choice)
-- **VS Code with WSL extension** for seamless development experience
-- **Expo Router** for navigation, **EAS** for deployment
-
-## **Core Features**
-- Friend connection management with pending/active states
-- Real-time chat messaging with history
-- Turn-based tic-tac-toe game (expandable to other games)
-- Push notifications for game invites and messages
-- Connection link sharing with QR codes
+## **Revised Development Environment**
+- **WSL2**: Expo + React Native development
+- **WSL2 or Windows**: Deno backend (your choice - both work well)
+- **Shared**: TypeScript types in shared directory
+- **VS Code**: Deno extension + WSL extension
 
 This gives us a production-ready, scalable foundation that can grow from chat to multiple game types while maintaining real-time performance across all platforms.
