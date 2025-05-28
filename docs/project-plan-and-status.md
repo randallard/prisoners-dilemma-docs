@@ -174,6 +174,7 @@ These user stories are prioritized to ensure we focus on the most important feat
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
+| May 25, 2025 | Implemented connectionFailed state tracking in WebSocket service | Replaced lastCommunicationError caching with a simple boolean flag to distinguish between CONNECTION_FAILED and NOT_CONNECTED error types. This maintains proper error semantics while simplifying the codebase and eliminating stale error state issues. |
 | May 19, 2025 | Adopted Focused AI Pairing methodology | Created a structured approach for AI assistance that maintains architectural consistency while accelerating development. This approach focuses on single issues, stages problem analysis, uses a wait-for-approval workflow, and documents decision thinking with visual diagrams. [Journal Entry #25](/prisoners-dilemma-docs/docs/journal/entry-025) contains more details. |
 | May 19, 2025 | Created WebSocket Testing Flow documentation | Visualized the WebSocket test flow to improve understanding and ensure reliable test implementation. This approach helped identify and fix key issues in the testing process, such as socket instance tracking and message handling. |
 | May 18, 2025 | Decided against full AI code generation | After experimentation with an IDE agent (documented in [Journal Entry #24](/prisoners-dilemma-docs/docs/journal/entry-024)), we found that maintaining architectural consistency and code quality was more challenging with full code generation. Switched to a collaborative approach where human developers maintain control of architecture. |
@@ -236,6 +237,8 @@ We are currently in the **Green Phase** of TDD for the WebSocket API service imp
    - Robust connection establishment and maintenance
    - Proper handling of connection states and events
    - Error detection and reporting through ApiError types
+   - Improved connection state tracking to distinguish between connection failures and clean disconnections
+   - Proper error type mapping (CONNECTION_FAILED vs NOT_CONNECTED) for different failure scenarios
 
 2. **Message Processing System**:
    - Type-safe message handling with TypeScript interfaces
@@ -294,7 +297,7 @@ Once the WebSocket API service implementation is complete and passing tests, we'
 - **Component Communication**: Custom events with strongly typed detail
 - **UI Error Handling**: Error type-based conditional rendering
 - **Dark Mode**: Class-based dark mode with system preference detection
-- **Real-time Communication**: WebSocket with type-safe message handling
+- **Real-time Communication**: WebSocket with type-safe message handling and robust connection state management
 
 ### Dark Mode Implementation
 
